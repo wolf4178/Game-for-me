@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorldBox Clone - God Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #1a1a2e;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            display: flex;
+            height: 100vh;
+        }
+        
+        #sidebar {
+            width: 250px;
+            background: #16213e;
+            padding: 20px;
+            border-right: 2px solid #0f3460;
+            overflow-y: auto;
+        }
+        
+        #gameCanvas {
+            background: #0f3460;
+            flex-grow: 1;
+            cursor: crosshair;
+        }
+        
+        .tool-button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: #0f3460;
+            color: white;
+            border: 2px solid #e94560;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .tool-button:hover {
+            background: #e94560;
+            transform: translateY(-2px);
+        }
+        
+        .tool-button.active {
+            background: #e94560;
+            box-shadow: 0 0 15px #e94560;
+        }
+        
+        .premium-feature {
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            color: #000;
+            border: 2px solid #FFD700;
+        }
+        
+        .premium-locked {
+            opacity: 0.6;
+            position: relative;
+        }
+        
+        .premium-locked::after {
+            content: "🔒 PREMIUM";
+            position: absolute;
+            right: 10px;
+            font-size: 10px;
+            background: gold;
+            color: black;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+        
+        h1, h2, h3 {
+            color: #e94560;
+            margin: 15px 0;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+        }
+        
+        .stats-panel {
+            background: rgba(15, 52, 96, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border: 1px solid #e94560;
+        }
+        
+        .resource {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+        
+        #premiumModal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #16213e;
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid gold;
+            z-index: 1000;
+            width: 400px;
+            text-align: center;
+        }
+        
+        .close-modal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #e94560;
+        }
+        
+        #premiumKeyInput {
+            width: 100%;
+            padding: 10px;
+            margin: 15px 0;
+            background: #0f3460;
+            border: 2px solid gold;
+            color: white;
+            border-radius: 5px;
+        }
+        
+        #activatePremiumBtn {
+            background: gold;
+            color: black;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+        }
+        
+        .entity-counter {
+            font-size: 12px;
+            color: #aaa;
+            margin-top: 5px;
+        }
+        
+        .controls {
+            margin-top: 20px;
+        }
+        
+        .control-btn {
+            background: #1a1a2e;
+            border: 1px solid #e94560;
+            color: white;
+            padding: 8px 15px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- Sidebar with tools -->
+        <div id="sidebar">
+            <h1>🌍 WorldBox</h1>
+            <h3>God Tools</h3>
+            
+            <button class="tool-button active" onclick="selectTool('terrain')">
+                🗻 Terrain Brush
+            </button>
+            
+            <button class="tool-button" onclick="selectTool('spawnHuman')">
+                👤 Spawn Humans
+            </button>
+            
+            <button class="tool-button" onclick="selectTool('spawnAnimal')">
+                🐑 Spawn Animals
+            </button>
+            
+            <button class="tool-button" onclick="selectTool('spawnTree')">
+                🌲 Spawn Trees
+            </button>
+            
+            <button class="tool-button" onclick="selectTool('water')">
+                💧 Water Brush
+            </button>
+            
+            <button class="tool-button premium-locked" onclick="selectTool('lava')" id="lavaBtn">
+                🌋 Lava (Premium)
+            </button>
+            
+            <button class="tool-button premium-locked" onclick="selectTool('lightning')" id="lightningBtn">
+                ⚡ Lightning (Premium)
+            </button>
+            
+            <button class="tool-button premium-locked" onclick="selectTool('dragon')" id="dragonBtn">
+                🐉 Spawn Dragon (Premium)
+            </button>
+            
+            <button class="tool-button" onclick="selectTool('destroy')">
+                💥 Destroy Tool
+            </button>
+            
+            <div class="stats-panel">
+                <h3>World Stats</h3>
+                <div class="resource">
+                    <span>👤 Humans:</span>
+                    <span id="humanCount">0</span>
+                </div>
+                <div class="resource">
+                    <span>🐑 Animals:</span>
+                    <span id="animalCount">0</span>
+                </div>
+                <div class="resource">
+                    <span>🌲 Trees:</span>
+                    <span id="treeCount">0</span>
+                </div>
+                <div class="resource">
+                    <span>🏘️ Villages:</span>
+                    <span id="villageCount">0</span>
+                </div>
+                <div class="resource">
+                    <span>🔥 Fires:</span>
+                    <span id="fireCount">0</span>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <h3>Controls</h3>
+                <button class="control-btn" onclick="clearWorld()">🗑️ Clear World</button>
+                <button class="control-btn" onclick="saveWorld()">💾 Save World</button>
+                <button class="control-btn" onclick="loadWorld()">📂 Load World</button>
+                <button class="control-btn" onclick="showPremiumModal()">⭐ Activate Premium</button>
+            </div>
+            
+            <div class="stats-panel">
+                <h3>Brush Size: <span id="brushSize">5</span></h3>
+                <input type="range" min="1" max="20" value="5" 
+                       oninput="changeBrushSize(this.value)" style="width:100%">
+                
+                <h3>Selected: <span id="selectedTool">Terrain Brush</span></h3>
+                <p style="font-size:12px; color:#aaa; margin-top:10px;">
+                    Click and drag on canvas to use tools
+                </p>
+            </div>
+        </div>
+        
+        <!-- Main Game Canvas -->
+        <canvas id="gameCanvas"></canvas>
+    </div>
+    
+    <!-- Premium Activation Modal -->
+    <div id="premiumModal">
+        <div class="close-modal" onclick="hidePremiumModal()">×</div>
+        <h2>🌟 Activate Premium Features</h2>
+        <p>Enter premium key to unlock:</p>
+        <ul style="text-align:left; margin:15px;">
+            <li>🌋 Lava Brush</li>
+            <li>⚡ Lightning Strike</li>
+            <li>🐉 Dragon Spawner</li>
+            <li>👑 Advanced Civilization</li>
+            <li>⚔️ Warfare System</li>
+        </ul>
+        <input type="text" id="premiumKeyInput" placeholder="Enter premium key: WORLDGOD123">
+        <button id="activatePremiumBtn" onclick="activatePremium()">
+            Activate Premium Features
+        </button>
+        <p style="margin-top:10px; font-size:12px; color:#aaa;">
+            Demo Key: WORLDGOD123
+        </p>
+    </div>
+
+    <script>
+        // Game Configuration
+        const config = {
+            canvas: null,
+            ctx: null,
+            width: 0,
+            height: 0,
+            gridSize: 20,
+            world: [],
+            entities: [],
+            selectedTool: 'terrain',
+            brushSize: 5,
+            isPremium: false,
+            isDrawing: false,
+            lastX: 0,
+            lastY: 0
+        };
+
+        // Terrain Types
+        const Terrain = {
+            GRASS: {color: '#2d5a27', symbol: '🟩'},
+            WATER: {color: '#1e3a8a', symbol: '🟦'},
+            MOUNTAIN: {color: '#7c7c7c', symbol: '🗻'},
+            SAND: {color: '#e0c068', symbol: '🟨'},
+            LAVA: {color: '#ff4500', symbol: '🌋'}
+        };
+
+        // Entity Types
+        const EntityType = {
+            HUMAN: {color: '#ff6b6b', symbol: '👤', size: 8},
+            ANIMAL: {color: '#8b4513', symbol: '🐑', size: 6},
+            TREE: {color: '#228b22', symbol: '🌲', size: 10},
+            VILLAGE: {color: '#deb887', symbol: '🏘️', size: 15},
+            DRAGON: {color: '#dc143c', symbol: '🐉', size: 20},
+            FIRE: {color: '#ff8c00', symbol: '🔥', size: 5}
+        };
+
+        // Initialize Game
+        function init() {
+            config.canvas = document.getElementById('gameCanvas');
+            config.ctx = config.canvas.getContext('2d');
+            
+            // Set canvas size
+            config.width = window.innerWidth - 250;
+            config.height = window.innerHeight;
+            config.canvas.width = config.width;
+            config.canvas.height = config.height;
+            
+            // Initialize world grid
+            initWorld();
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            // Start game loop
+            gameLoop();
+            
+            // Spawn initial entities
+            spawnInitialEntities();
+        }
+
+        // Initialize world grid
+        function initWorld() {
+            config.world = [];
+            const cols = Math.floor(config.width / config.gridSize);
+            const rows = Math.floor(config.height / config.gridSize);
+            
+            for (let x = 0; x < cols; x++) {
+                config.world[x] = [];
+                for (let y = 0; y < rows; y++) {
+                    // Create random terrain
+                    const rand = Math.random();
+                    let terrain;
+                    if (rand < 0.7) terrain = Terrain.GRASS;
+                    else if (rand < 0.85) terrain = Terrain.WATER;
+                    else if (rand < 0.95) terrain = Terrain.MOUNTAIN;
+                    else terrain = Terrain.SAND;
+                    
+                    config.world[x][y] = {
+                        terrain: terrain,
+                        hasEntity: false
+                    };
+                }
+            }
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            config.canvas.addEventListener('mousedown', startDrawing);
+            config.canvas.addEventListener('mousemove', draw);
+            config.canvas.addEventListener('mouseup', stopDrawing);
+            config.canvas.addEventListener('mouseleave', stopDrawing);
+            
+            // Touch events for mobile
+            config.canvas.addEventListener('touchstart', handleTouch);
+            config.canvas.addEventListener('touchmove', handleTouch);
+            config.canvas.addEventListener('touchend', stopDrawing);
+            
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        // Handle touch events
+        function handleTouch(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousedown', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            
+            if (e.type === 'touchstart') {
+                startDrawing(mouseEvent);
+            } else if (e.type === 'touchmove') {
+                const moveEvent = new MouseEvent('mousemove', {
+                    clientX: touch.clientX,
+                    clientY: touch.clientY
+                });
+                draw(moveEvent);
+            }
+        }
+
+        // Start drawing
+        function startDrawing(e) {
+            config.isDrawing = true;
+            const rect = config.canvas.getBoundingClientRect();
+            config.lastX = e.clientX - rect.left;
+            config.lastY = e.clientY - rect.top;
+            useTool(config.lastX, config.lastY);
+        }
+
+        // Draw continuously
+        function draw(e) {
+            if (!config.isDrawing) return;
+            
+            const rect = config.canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Draw line between points for smooth drawing
+            drawLine(config.lastX, config.lastY, x, y);
+            
+            config.lastX = x;
+            config.lastY = y;
+        }
+
+        // Draw line between points
+        function drawLine(x1, y1, x2, y2) {
+            const distance = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+            const steps = Math.ceil(distance);
+            
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const x = x1 + (x2 - x1) * t;
+                const y = y1 + (y2 - y1) * t;
+                useTool(x, y);
+            }
+        }
+
+        // Stop drawing
+        function stopDrawing() {
+            config.isDrawing = false;
+        }
+
+        // Use selected tool
+        function useTool(x, y) {
+            const gridX = Math.floor(x / config.gridSize);
+            const gridY = Math.floor(y / config.gridSize);
+            
+            // Check bounds
+            if (gridX < 0 || gridY < 0 || 
+                gridX >= config.world.length || 
+                gridY >= config.world[0].length) return;
+            
+            // Apply tool in brush radius
+            const radius = Math.floor(config.brushSize / 2);
+            
+            for (let dx = -radius; dx <= radius; dx++) {
+                for (let dy = -radius; dy <= radius; dy++) {
+                    const newX = gridX + dx;
+                    const newY = gridY + dy;
+                    
+                    if (newX >= 0 && newY >= 0 && 
+                        newX < config.world.length && 
+                        newY < config.world[0].length) {
+                        
+                        applyToolToCell(newX, newY);
+                    }
+                }
+            }
+        }
+
+        // Apply tool to specific cell
+        function applyToolToCell(x, y) {
+            const cell = config.world[x][y];
+            
+            switch(config.selectedTool) {
+                case 'terrain':
+                    cell.terrain = Terrain.GRASS;
+                    break;
+                    
+                case 'water':
+                    cell.terrain = Terrain.WATER;
+                    // Remove any entities in water
+                    cell.hasEntity = false;
+                    removeEntitiesAt(x, y);
+                    break;
+                    
+                case 'lava':
+                    if (config.isPremium) {
+                        cell.terrain = Terrain.LAVA;
+                        // Create fire effect
+                        createFire(x, y);
+                    } else {
+                        showPremiumModal();
+                    }
+                    break;
+                    
+                case 'spawnHuman':
+                    if (cell.terrain !== Terrain.WATER && cell.terrain !== Terrain.LAVA) {
+                        spawnEntity(x, y, EntityType.HUMAN);
+                        cell.hasEntity = true;
+                    }
+                    break;
+                    
+                case 'spawnAnimal':
+                    if (cell.terrain !== Terrain.WATER && cell.terrain !== Terrain.LAVA) {
+                        spawnEntity(x, y, EntityType.ANIMAL);
+                        cell.hasEntity = true;
+                    }
+                    break;
+                    
+                case 'spawnTree':
+                    if (cell.terrain !== Terrain.WATER && cell.terrain !== Terrain.LAVA) {
+                        spawnEntity(x, y, EntityType.TREE);
+                        cell.hasEntity = true;
+                    }
+                    break;
+                    
+                case 'dragon':
+                    if (config.isPremium) {
+                        spawnEntity(x, y, EntityType.DRAGON);
+                        cell.hasEntity = true;
+                    } else {
+                        showPremiumModal();
+                    }
+                    break;
+                    
+                case 'lightning':
+                    if (config.isPremium) {
+                        createLightningEffect(x, y);
+                        // Damage/destroy entities in area
+                        damageEntities(x, y, 3);
+                    } else {
+                        showPremiumModal();
+                    }
+                    break;
+                    
+                case 'destroy':
+                    cell.terrain = Terrain.GRASS;
+                    cell.hasEntity = false;
+                    removeEntitiesAt(x, y);
+                    break;
+            }
+        }
+
+        // Spawn an entity
+        function spawnEntity(gridX, gridY, type) {
+            const x = gridX * config.gridSize + config.gridSize / 2;
+            const y = gridY * config.gridSize + config.gridSize / 2;
+            
+            const entity = {
+                id: Date.now() + Math.random(),
+                type: type,
+                x: x,
+                y: y,
+                gridX: gridX,
+                gridY: gridY,
+                health: 100,
+                age: 0,
+                direction: Math.random() * Math.PI * 2,
+                speed: type === EntityType.HUMAN ? 1 : 
+                       type === EntityType.ANIMAL ? 1.5 : 0,
+                targetX: null,
+                targetY: null
+            };
+            
+            config.entities.push(entity);
+            return entity;
+        }
+
+        // Remove entities at grid position
+        function removeEntitiesAt(gridX, gridY) {
+            config.entities = config.entities.filter(entity => 
+                entity.gridX !== gridX || entity.gridY !== gridY
+            );
+        }
+
+        // Damage entities in radius
+        function damageEntities(centerX, centerY, radius) {
+            config.entities.forEach(entity => {
+                const dx = entity.gridX - centerX;
+                const dy = entity.gridY - centerY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance <= radius) {
+                    entity.health -= 50;
+                    if (entity.health <= 0) {
+                        // Mark for removal
+                        entity.health = 0;
+                    }
+                }
+            });
+            
+            // Remove dead entities
+            config.entities = config.entities.filter(entity => entity.health > 0);
+        }
+
+        // Create fire effect
+        function createFire(x, y) {
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    const fire = spawnEntity(x, y, EntityType.FIRE);
+                    fire.lifetime = 60; // Frames until disappearance
+                }, i * 100);
+            }
+        }
+
+        // Create lightning effect
+        function createLightningEffect(x, y) {
+            // Visual effect would be drawn in render function
+            // For now, just mark the cell
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    const newX = x + dx;
+                    const newY = y + dy;
+                    
+                    if (newX >= 0 && newY >= 0 && 
+                        newX < config.world.length && 
+                        newY < config.world[0].length) {
+                        
+                        createFire(newX, newY);
+                    }
+                }
+            }
+        }
+
+        // Spawn initial entities
+        function spawnInitialEntities() {
+            // Spawn some initial trees and animals
+            for (let i = 0; i < 20; i++) {
+                const x = Math.floor(Math.random() * config.world.length);
+                const y = Math.floor(Math.random() * config.world[0].length);
+                
+                if (config.world[x][y].terrain !== Terrain.WATER) {
+                    spawnEntity(x, y, EntityType.TREE);
+                    config.world[x][y].hasEntity = true;
+                }
+            }
+            
+            for (let i = 0; i < 10; i++) {
+                const x = Math.floor(Math.random() * config.world.length);
+                const y = Math.floor(Math.random() * config.world[0].length);
+                
+                if (config.world[x][y].terrain !== Terrain.WATER) {
+                    spawnEntity(x, y, EntityType.ANIMAL);
+                    config.world[x][y].hasEntity = true;
+                }
+            }
+        }
+
+        // Game loop
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Update game state
+        function update() {
+            // Update entities
+            config.entities.forEach((entity, index) => {
+                entity.age++;
+                
+                // Remove old fire
+                if (entity.type === EntityType.FIRE && entity.lifetime) {
+                    entity.lifetime--;
+                    if (entity.lifetime <= 0) {
+                        config.entities.splice(index, 1);
+                        return;
+                    }
+                }
+                
+                // Move mobile entities
+                if (entity.speed > 0) {
+                    // Random movement
+                    if (Math.random() < 0.05) {
+                        entity.direction = Math.random() * Math.PI * 2;
+                    }
+                    
+                    const newX = entity.x + Math.cos(entity.direction) * entity.speed;
+                    const newY = entity.y + Math.sin(entity.direction) * entity.speed;
+                    
+                    // Check bounds and terrain
+                    const gridX = Math.floor(newX / config.gridSize);
+                    const gridY = Math.floor(newY / config.gridSize);
+                    
+                    if (gridX >= 0 && gridY >= 0 && 
+                        gridX < config.world.length && 
+                        gridY < config.world[0].length &&
+                        config.world[gridX][gridY].terrain !== Terrain.WATER &&
+                        config.world[gridX][gridY].terrain !== Terrain.LAVA) {
+                        
+                        entity.x = newX;
+                        entity.y = newY;
+                        entity.gridX = gridX;
+                        entity.gridY = gridY;
+                    } else {
+                        // Change direction if hitting obstacle
+                        entity.direction = Math.random() * Math.PI * 2;
+                    }
+                }
+                
+                // Aging and death
+                if (entity.type === EntityType.HUMAN || entity.type === EntityType.ANIMAL) {
+                    if (entity.age > 1000) {
+                        entity.health -= 0.1;
+                    }
+                    
+                    // Natural reproduction
+                    if (Math.random() < 0.001 && entity.health > 50) {
+                        const nearby = findNearbyEmptyCell(entity.gridX, entity.gridY);
+                        if (nearby) {
+                            spawnEntity(nearby.x, nearby.y, entity.type);
+                            config.world[nearby.x][nearby.y].hasEntity = true;
+                        }
+                    }
+                }
+            });
+            
+            // Remove dead entities
+            config.entities = config.entities.filter(entity => entity.health > 0);
+            
+            // Update stats
+            updateStats();
+        }
+
+        // Find nearby empty cell
+        function findNearbyEmptyCell(x, y) {
+            for (let radius = 1; radius <= 3; radius++) {
+                for (let dx = -radius; dx <= radius; dx++) {
+                    for (let dy = -radius; dy <= radius; dy++) {
+                        const newX = x + dx;
+                        const newY = y + dy;
+                        
+                        if (newX >= 0 && newY >= 0 && 
+                            newX < config.world.length && 
+                            newY < config.world[0].length &&
+                            !config.world[newX][newY].hasEntity &&
+                            config.world[newX][newY].terrain !== Terrain.WATER &&
+                            config.world[newX][newY].terrain !== Terrain.LAVA) {
+                            
+                            return {x: newX, y: newY};
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        // Update statistics display
+        function updateStats() {
+            const humans = config.entities.filter(e => e.type === EntityType.HUMAN).length;
+            const animals = config.entities.filter(e => e.type === EntityType.ANIMAL).length;
+            const trees = config.entities.filter(e => e.type === EntityType.TREE).length;
+            const fires = config.entities.filter(e => e.type === EntityType.FIRE).length;
+            
+            // Count villages (groups of humans)
+            let villages = 0;
+            const humanGroups = new Set();
+            
+            config.entities.forEach(entity => {
+                if (entity.type === EntityType.HUMAN) {
+                    // Simple grouping logic
+                    humanGroups.add(Math.floor(entity.gridX / 10) + '-' + Math.floor(entity.gridY / 10));
+                }
+            });
+            villages = humanGroups.size;
+            
+            document.getElementById('humanCount').textContent = humans;
+            document.getElementById('animalCount').textContent = animals;
+            document.getElementById('treeCount').textContent = trees;
+            document.getElementById('villageCount').textContent = villages;
+            document.getElementById('fireCount').textContent = fires;
+        }
+
+        // Render game
+        function render() {
+            const ctx = config.ctx;
+            
+            // Clear canvas
+            ctx.fillStyle = '#0f3460';
+            ctx.fillRect(0, 0, config.width, config.height);
+            
+            // Draw terrain
+            for (let x = 0; x < config.world.length; x++) {
+                for (let y = 0; y < config.world[0].length; y++) {
+                    const cell = config.world[x][y];
+                    const terrain = cell.terrain;
+                    
+                    ctx.fillStyle = terrain.color;
+                    ctx.fillRect(
+                        x * config.gridSize,
+                        y * config.gridSize,
+                        config.gridSize,
+                        config.gridSize
+                    );
+                    
+                    // Draw grid lines (optional)
+                    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                    ctx.strokeRect(
+                        x * config.gridSize,
+                        y * config.gridSize,
+                        config.gridSize,
+                        config.gridSize
+                    );
+                }
+            }
+            
+            // Draw entities
+            config.entities.forEach(entity => {
+                const size = entity.type.size || 10;
+                
+                // Draw entity
+                ctx.fillStyle = entity.type.color;
+                ctx.beginPath();
+                ctx.arc(entity.x, entity.y, size / 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw health bar for living entities
+                if (entity.type === EntityType.HUMAN || entity.type === EntityType.ANIMAL || entity.type === EntityType.DRAGON) {
+                    const barWidth = 20;
+                    const barHeight = 3;
+                    const healthPercent = entity.health / 100;
+                    
+                    // Background
+                    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                    ctx.fillRect(entity.x - barWidth/2, entity.y - size - 5, barWidth, barHeight);
+                    
+                    // Health
+                    ctx.fillStyle = healthPercent > 0.5 ? '#00ff00' : 
+                                   healthPercent > 0.25 ? '#ffff00' : '#ff0000';
+                    ctx.fillRect(entity.x - barWidth/2, entity.y - size - 5, barWidth * healthPercent, barHeight);
+                }
+                
+                // Draw symbol for some entities
+                if (entity.type === EntityType.TREE || entity.type === EntityType.DRAGON) {
+                    ctx.font = '20px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(entity.type.symbol, entity.x, entity.y);
+                }
+            });
+            
+            // Draw brush preview
+            if (config.isDrawing || true) {
+                const brushRadius = (config.brushSize * config.gridSize) / 2;
+                ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(config.lastX, config.lastY, brushRadius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // Resize canvas
+        function resizeCanvas() {
+            config.width = window.innerWidth - 250;
+            config.height = window.innerHeight;
+            config.canvas.width = config.width;
+            config.canvas.height = config.height;
+            
+            // Re-render
+            render();
+        }
+
+        // Select tool
+        function selectTool(tool) {
+            config.selectedTool = tool;
+            
+            // Update button states
+            document.querySelectorAll('.tool-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Update selected tool display
+            let toolName = '';
+            switch(tool) {
+                case 'terrain': toolName = 'Terrain Brush'; break;
+                case 'water': toolName = 'Water Brush'; break;
+                case 'lava': toolName = 'Lava Brush'; break;
+                case 'spawnHuman': toolName = 'Spawn Humans'; break;
+                case 'spawnAnimal': toolName = 'Spawn Animals'; break;
+                case 'spawnTree': toolName = 'Spawn Trees'; break;
+                case 'dragon': toolName = 'Spawn Dragon'; break;
+                case 'lightning': toolName = 'Lightning Strike'; break;
+                case 'destroy': toolName = 'Destroy Tool'; break;
+            }
+            document.getElementById('selectedTool').textContent = toolName;
+        }
+
+        // Change brush size
+        function changeBrushSize(size) {
+            config.brushSize = parseInt(size);
+            document.getElementById('brushSize').textContent = size;
+        }
+
+        // Clear world
+        function clearWorld() {
+            if (confirm('Are you sure you want to clear the entire world?')) {
+                config.entities = [];
+                initWorld();
+                spawnInitialEntities();
+            }
+        }
+
+        // Save world (simplified)
+        function saveWorld() {
+            const saveData = {
+                world: config.world.map(col => col.map(cell => ({
+                    terrain: cell.terrain.symbol
+                }))),
+                entities: config.entities.map(entity => ({
+                    type: entity.type.symbol,
+                    x: entity.x,
+                    y: entity.y
+                })),
+                isPremium: config.isPremium
+            };
+            
+            localStorage.setItem('worldboxSave', JSON.stringify(saveData));
+            alert('World saved to browser storage!');
+        }
+
+        // Load world (simplified)
+        function loadWorld() {
+            const saveData = localStorage.getItem('worldboxSave');
+            if (saveData) {
+                const data = JSON.parse(saveData);
+                // Note: This is a simplified load - would need proper mapping
+                alert('Load functionality would be implemented here!');
+            } else {
+                alert('No saved world found!');
+            }
+        }
+
+        // Show premium modal
+        function showPremiumModal() {
+            document.getElementById('premiumModal').style.display = 'block';
+        }
+
+        // Hide premium modal
+        function hidePremiumModal() {
+            document.getElementById('premiumModal').style.display = 'none';
+        }
+
+        // Activate premium features
+        function activatePremium() {
+            const key = document.getElementById('premiumKeyInput').value;
+            
+            // Check key (in real app, this would be server-validated)
+            if (key === 'WORLDGOD123' || key === 'PREMIUM2024') {
+                config.isPremium = true;
+                alert('🎉 Premium features activated!');
+                hidePremiumModal();
+                
+                // Update UI
+                document.querySelectorAll('.premium-locked').forEach(btn => {
+                    btn.classList.remove('premium-locked');
+                    btn.classList.add('premium-feature');
+                });
+                
+                // Spawn a dragon to celebrate
+                const centerX = Math.floor(config.world.length / 2);
+                const centerY = Math.floor(config.world[0].length / 2);
+                spawnEntity(centerX, centerY, EntityType.DRAGON);
+            } else {
+                alert('Invalid premium key! Try: WORLDGOD123');
+            }
+        }
+
+        // Initialize game when page loads
+        window.onload = init;
+    </script>
+</body>
+</html>
